@@ -52,6 +52,9 @@ const LawyerCard = ({
   const [paymentDialogOpen, setPaymentDialogOpen] = useState(false);
   const [messageDialogOpen, setMessageDialogOpen] = useState(false);
   const [pdfDialogOpen, setPdfDialogOpen] = useState(false);
+  const [messageText, setMessageText] = useState("");
+  const [sentMessages, setSentMessages] = useState<string[]>([]);
+  const [localFreeMessagesUsed, setLocalFreeMessagesUsed] = useState(freeMessagesUsed);
   
   const handlePayment = () => {
     setPaymentDialogOpen(false);
@@ -59,8 +62,15 @@ const LawyerCard = ({
   };
 
   const isAvailableNow = availability.toLowerCase().includes("available now");
-  const messagesRemaining = freeMessagesLimit - freeMessagesUsed;
-  const messagePercentUsed = (freeMessagesUsed / freeMessagesLimit) * 100;
+  const messagesRemaining = freeMessagesLimit - localFreeMessagesUsed;
+  const messagePercentUsed = (localFreeMessagesUsed / freeMessagesLimit) * 100;
+
+  const handleSendMessage = () => {
+    if (messageText.trim() === "" || localFreeMessagesUsed >= freeMessagesLimit) return;
+    setSentMessages(prev => [...prev, messageText.trim()]);
+    setMessageText("");
+    setLocalFreeMessagesUsed(prev => prev + 1);
+  };
 
   return (
     <Card className="overflow-visible hover:shadow-md transition-shadow duration-300">
@@ -117,7 +127,7 @@ const LawyerCard = ({
           <div className="mt-3">
             <div className="flex justify-between items-center text-sm mb-1">
               <span className="font-medium">Free Messages</span>
-              <span className="text-muted-foreground">{freeMessagesUsed} of {freeMessagesLimit} used</span>
+              <span className="text-muted-foreground">{localFreeMessagesUsed} of {freeMessagesLimit} used</span>
             </div>
             <Progress value={messagePercentUsed} className="h-2" />
             <p className="text-xs text-muted-foreground mt-1">
@@ -146,11 +156,23 @@ const LawyerCard = ({
               </DialogDescription>
             </DialogHeader>
             <div className="space-y-4 py-4">
-              {messagesRemaining > 0 ? (
+              {sentMessages.length > 0 && (
+                <div className="mb-2">
+                  <div className="text-xs font-semibold mb-1">Your Sent Messages:</div>
+                  <ul className="space-y-1 max-h-24 overflow-y-auto">
+                    {sentMessages.map((msg, idx) => (
+                      <li key={idx} className="bg-muted p-2 rounded text-xs">{msg}</li>
+                    ))}
+                  </ul>
+                </div>
+              )}
+              {messagesRemaining - sentMessages.length > 0 ? (
                 <div>
                   <textarea 
                     className="w-full p-3 border rounded-md h-32 resize-none focus:outline-none focus:ring-2 focus:ring-primary"
                     placeholder={`Ask ${name} a brief legal question...`}
+                    value={messageText}
+                    onChange={e => setMessageText(e.target.value)}
                   ></textarea>
                 </div>
               ) : (
@@ -165,8 +187,11 @@ const LawyerCard = ({
               <Button variant="outline" onClick={() => setMessageDialogOpen(false)}>
                 Cancel
               </Button>
-              {messagesRemaining > 0 ? (
-                <Button>
+              {messagesRemaining - sentMessages.length > 0 ? (
+                <Button
+                  onClick={handleSendMessage}
+                  disabled={messageText.trim() === ""}
+                >
                   <MessageCircle className="mr-2 h-4 w-4" />
                   Send Message
                 </Button>

@@ -25,11 +25,7 @@ const LAWYERS = [
     freeMessagesLimit: 5,
     freeMessagesUsed: 2,
     hasPdfAgreement: true,
-    contactInfo: {
-      phone: "+1 (555) 123-4567",
-      email: "sarah.johnson@legalcompass.com",
-      availability: "Mon-Fri, 9am-5pm EST"
-    }
+    contactInfo: null
   },
   {
     id: "2",
