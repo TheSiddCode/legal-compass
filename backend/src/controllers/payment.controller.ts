@@ -1,77 +1,84 @@
 import { Request, Response } from 'express';
 import Razorpay from 'razorpay';
-import dotenv from 'dotenv';
-import { log } from 'console';
-dotenv.config();
+import { createHmac, timingSafeEqual } from 'crypto';
 
-let razorpay: Razorpay | null = null;
-
-// Initialize Razorpay only if credentials are available
-if (process.env.RAZORPAY_KEY_ID && process.env.RAZORPAY_KEY_SECRET) {
-  razorpay = new Razorpay({
-    key_id: process.env.RAZORPAY_KEY_ID,
-    key_secret: process.env.RAZORPAY_KEY_SECRET,
-  });
-}
+const razorpay = process.env.RAZORPAY_KEY_ID && process.env.RAZORPAY_KEY_SECRET
+  ? new Razorpay({
+      key_id: process.env.RAZORPAY_KEY_ID,
+      key_secret: process.env.RAZORPAY_KEY_SECRET,
+    })
+  : null;
 
 export const createOrder = async (req: Request, res: Response) => {
   try {
     if (!razorpay) {
-      return res.status(503).json({ message: 'Payment service not available' });
+      return res.status(503).json({ message: 'Payment service is not configured' });
     }
-    
-    const { amount, currency = 'INR' } = req.body;
-    //console.log('User ID:', req.user);
-    const userId = await req.user?._id; // Using _id instead of id for MongoDB documents
-    
+
+    const amount = Number(req.body.amount);
+    const currency = String(req.body.currency || 'INR').toUpperCase();
+    const userId = req.user?._id?.toString();
+
     if (!userId) {
       return res.status(401).json({ message: 'User not authenticated' });
     }
-
-    const options = {
-      amount: amount * 100,
-      currency,
-      receipt: `rcpt_${Date.now().toString().slice(-8)}_${userId.toString().slice(-4)}`,
-    };
-
-    const order = await razorpay.orders.create(options);
-    if (!order) {
-      return res.status(500).json({ message: 'Failed to create order' });
+    if (!Number.isFinite(amount) || amount <= 0 || amount > 1000000) {
+      return res.status(400).json({ message: 'Amount must be greater than zero and no more than 1000000' });
     }
-    res.json(order);
+    if (currency !== 'INR') {
+      return res.status(400).json({ message: 'Only INR payments are currently supported' });
+    }
+
+    const order = await razorpay.orders.create({
+      amount: Math.round(amount * 100),
+      currency,
+      receipt: `lc_${Date.now()}_${userId.slice(-6)}`,
+      notes: { userId },
+    });
+
+    return res.status(201).json(order);
   } catch (error) {
-    console.error('Create order error:', error);
-    res.status(500).json({ message: 'Failed to create order' });
+    console.error('Create order failed:', error);
+    return res.status(500).json({ message: 'Unable to create payment order' });
   }
 };
 
 export const verifyPayment = async (req: Request, res: Response) => {
   try {
-    if (!razorpay) {
-      return res.status(503).json({ message: 'Payment service not available' });
+    if (!razorpay || !process.env.RAZORPAY_KEY_SECRET) {
+      return res.status(503).json({ message: 'Payment service is not configured' });
     }
 
     const { razorpay_order_id, razorpay_payment_id, razorpay_signature } = req.body;
-    const userId = req.user?._id; // Using _id instead of id for MongoDB documents
-
+    const userId = req.user?._id?.toString();
     if (!userId) {
       return res.status(401).json({ message: 'User not authenticated' });
     }
-
-    // Verify payment signature
-    const body = razorpay_order_id + '|' + razorpay_payment_id;
-    const expectedSignature = require('crypto')
-      .createHmac('sha256', process.env.RAZORPAY_KEY_SECRET!)
-      .update(body.toString())
-      .digest('hex');
-
-    if (expectedSignature === razorpay_signature) {
-      res.json({ message: 'Payment verified successfully' });
-    } else {
-      res.status(400).json({ message: 'Invalid payment signature' });
+    if (![razorpay_order_id, razorpay_payment_id, razorpay_signature].every(
+      (value) => typeof value === 'string' && value.length > 0
+    )) {
+      return res.status(400).json({ message: 'Payment verification details are required' });
     }
+
+    const order = await razorpay.orders.fetch(razorpay_order_id);
+    if (order.notes?.userId !== userId) {
+      return res.status(403).json({ message: 'This payment order does not belong to this user' });
+    }
+
+    const expected = createHmac('sha256', process.env.RAZORPAY_KEY_SECRET)
+      .update(`${razorpay_order_id}|${razorpay_payment_id}`)
+      .digest('hex');
+    const supplied = razorpay_signature as string;
+
+    const expectedBuffer = Buffer.from(expected, 'hex');
+    const suppliedBuffer = Buffer.from(supplied, 'hex');
+    if (expectedBuffer.length !== suppliedBuffer.length || !timingSafeEqual(expectedBuffer, suppliedBuffer)) {
+      return res.status(400).json({ message: 'Invalid payment signature' });
+    }
+
+    return res.status(200).json({ success: true, message: 'Payment verified successfully' });
   } catch (error) {
-    console.error('Payment verification error:', error);
-    res.status(500).json({ message: 'Failed to verify payment' });
+    console.error('Payment verification failed:', error);
+    return res.status(400).json({ message: 'Unable to verify payment' });
   }
-}; 
+};

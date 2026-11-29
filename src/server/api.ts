@@ -20,12 +20,12 @@ interface AuthRequest extends Request {
 
 const app = express();
 const port = process.env.PORT || 5000;
-const JWT_SECRET = 'yourjwtsecretkey'; // In production, use env variables
+const JWT_SECRET = process.env.JWT_SECRET || '';\nif (JWT_SECRET.length < 32) throw new Error('JWT_SECRET must be configured and contain at least 32 characters');
 
 app.use(express.json());
 
 // MongoDB Connection
-const uri = "mongodb+srv://shuklashreyansh0207:gFyxp0L0uz3tgoQ8@cluster0.vlkn4.mongodb.net/law_website";
+const uri = process.env.MONGODB_URI || '';\nif (!uri) throw new Error('MONGODB_URI must be configured');
 const client = new MongoClient(uri);
 
 // Setup multer for file uploads

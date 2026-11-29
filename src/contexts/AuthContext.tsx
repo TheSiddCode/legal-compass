@@ -19,93 +19,60 @@ interface AuthContextType {
 }
 
 const AuthContext = createContext<AuthContextType>({} as AuthContextType);
-
 export const useAuthContext = () => useContext(AuthContext);
-
 export const useAuth = useAuthContext;
+
+const API_URL = (import.meta.env.VITE_API_URL || '').replace(/\/$/, '');
 
 export const AuthProvider: React.FC<{ children: React.ReactNode }> = ({ children }) => {
   const [user, setUser] = useState<User | null>(null);
   const [isLoading, setIsLoading] = useState(true);
   const navigate = useNavigate();
 
-  const API_URL = import.meta.env.VITE_API_URL || 'http://localhost:5001';
-
   useEffect(() => {
-    // Check if user is already logged in
     const checkAuth = async () => {
+      const token = localStorage.getItem('authToken');
+      if (!token) {
+        setIsLoading(false);
+        return;
+      }
+
       try {
-        const token = localStorage.getItem('authToken');
-        if (token) {
-          const response = await fetch(`${API_URL}/api/auth/verify`, {
-            method: 'GET',
-            headers: {
-              'Authorization': `Bearer ${token}`
-            }
-          });
-          
-          if (response.ok) {
-            const userData = await response.json();
-            setUser(userData);
-          } else {
-            localStorage.removeItem('authToken');
-          }
+        const response = await fetch(`${API_URL}/api/auth/verify`, {
+          headers: { Authorization: `Bearer ${token}` },
+        });
+        if (response.ok) {
+          setUser(await response.json());
+        } else {
+          localStorage.removeItem('authToken');
+          setUser(null);
         }
       } catch (error) {
         console.error('Auth verification failed:', error);
         localStorage.removeItem('authToken');
+        setUser(null);
       } finally {
         setIsLoading(false);
       }
     };
-    
-    checkAuth();
+
+    void checkAuth();
   }, []);
 
   const login = async (email: string, password: string) => {
+    setIsLoading(true);
     try {
-      setIsLoading(true);
       const response = await fetch(`${API_URL}/api/auth/login`, {
         method: 'POST',
-        headers: {
-          'Content-Type': 'application/json',
-        },
+        headers: { 'Content-Type': 'application/json' },
         body: JSON.stringify({ email, password }),
       });
-
-      if (!response.ok) {
-        let errorMessage = 'Failed to login';
-        
-        try {
-          // Try to parse the response as JSON
-          const errorData = await response.json();
-          errorMessage = errorData.message || errorMessage;
-        } catch (e) {
-          // If parsing fails, try to get the text
-          try {
-            const errorText = await response.text();
-            errorMessage = errorText || errorMessage;
-          } catch {
-            // If all else fails, use the default message
-          }
-        }
-        
-        throw new Error(errorMessage);
-      }
-
-      const data = await response.json();
-      
-      // Store token and update user state
+      const data = await response.json().catch(() => ({}));
+      if (!response.ok) throw new Error(data.message || 'Failed to login');
       localStorage.setItem('authToken', data.token);
       setUser(data.user);
-      
-      // Show success message and navigate
       toast.success('Login successful!');
-      
-      // Use setTimeout to ensure state updates before navigation
-      setTimeout(() => {
-        navigate('/');
-      }, 100);
+      navigate('/');
     } catch (error) {
       toast.error(error instanceof Error ? error.message : 'Login failed');
       throw error;
@@ -115,47 +82,19 @@ export const AuthProvider: React.FC<{ children: React.ReactNode }> = ({ children
   };
 
   const signup = async (name: string, email: string, password: string, role: 'Lawyer' | 'User') => {
+    setIsLoading(true);
     try {
-      setIsLoading(true);
       const response = await fetch(`${API_URL}/api/auth/signup`, {
         method: 'POST',
-        headers: {
-          'Content-Type': 'application/json',
-        },
+        headers: { 'Content-Type': 'application/json' },
         body: JSON.stringify({ name, email, password, role }),
       });
-
-      if (!response.ok) {
-        let errorMessage = 'Failed to signup';
-        
-        try {
-          // Try to parse the response as JSON
-          const errorData = await response.json();
-          errorMessage = errorData.message || errorMessage;
-        } catch (e) {
-          // If parsing fails, try to get the text
-          try {
-            const errorText = await response.text();
-            errorMessage = errorText || errorMessage;
-          } catch {
-            // If all else fails, use the default message
-          }
-        }
-        
-        throw new Error(errorMessage);
-      }
-
-      const data = await response.json();
+      const data = await response.json().catch(() => ({}));
+      if (!response.ok) throw new Error(data.message || 'Failed to signup');
       localStorage.setItem('authToken', data.token);
       setUser(data.user);
-      
       toast.success('Signup successful!');
-      
-      if (role === 'Lawyer') {
-        navigate('/lawyer-profile');
-      } else {
-        navigate('/');
-      }
+      navigate(role === 'Lawyer' ? '/lawyer-profile' : '/');
     } catch (error) {
       toast.error(error instanceof Error ? error.message : 'Signup failed');
       throw error;

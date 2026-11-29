@@ -1,98 +1,75 @@
-# Legal Compass AI - Razorpay Integration
+# Legal Compass AI
 
-This project implements a complete Razorpay payment integration for the Legal Compass AI application using React with TypeScript on the frontend and Node.js + Express on the backend.
+Legal Compass is a React + TypeScript legal information application with an Express API for authentication, AI chat, and Razorpay payments.
 
-## Features
+## Requirements
 
-- Secure payment processing with Razorpay
-- Frontend payment flow with React and TypeScript
-- Backend API for order creation and payment verification
-- MongoDB integration for payment records
-- Environment variable configuration
-- Error handling and validation
-
-## Prerequisites
-
-- Node.js (v14 or higher)
+- Node.js 20 or newer
 - MongoDB
-- Razorpay account with API keys
+- A Gemini API key for AI chat
+- Razorpay API keys for payments
+- Supabase project URL and publishable/anon key if the Supabase integration is used
 
-## Setup
+## Local setup
 
-1. Clone the repository
-2. Install dependencies:
+1. Install frontend dependencies from the repository root:
 
 ```bash
-# Install backend dependencies
-cd backend
-npm install
-
-# Install frontend dependencies
-cd ..
 npm install
 ```
 
-3. Configure environment variables:
-
-Create `.env` files in both frontend and backend directories:
-
-Backend (.env):
-```
-PORT=5000
-MONGODB_URI=mongodb://localhost:27017/legal-compass-ai
-RAZORPAY_KEY_ID=your_razorpay_key_id
-RAZORPAY_KEY_SECRET=your_razorpay_key_secret
-```
-
-Frontend (.env):
-```
-VITE_RAZORPAY_KEY_ID=your_razorpay_key_id
-VITE_API_URL=http://localhost:5000/api
-```
-
-4. Start the development servers:
+2. Install backend dependencies:
 
 ```bash
-# Start backend server
 cd backend
-npm run dev
-
-# Start frontend server (in a new terminal)
+npm install
 cd ..
+```
+
+3. Copy `.env.example` to `.env` at the repository root and `backend/.env.example` to `backend/.env`. Fill in the values from your own services. Never commit either `.env` file.
+
+4. Start the API:
+
+```bash
+cd backend
 npm run dev
 ```
 
-## Usage
+5. In a second terminal, start the frontend:
 
-1. Navigate to the payment page
-2. Click the "Pay" button
-3. Complete the payment using Razorpay checkout
-4. Handle success/failure callbacks
+```bash
+npm run dev
+```
 
-## API Endpoints
+The Vite development server proxies `/api` requests to `http://localhost:5001`. For deployment, set `VITE_API_URL` to the API origin only (for example, `https://api.example.com`, without a trailing `/api`).
 
-### Create Order
-- POST `/api/payments/create-order`
-- Body: `{ amount: number }`
-- Returns: `{ orderId: string, amount: number, currency: string }`
+## Backend environment
 
-### Verify Payment
-- POST `/api/payments/verify`
-- Body: `{ orderId: string, paymentId: string, signature: string }`
-- Returns: `{ success: boolean, message: string }`
+See `backend/.env.example` for all required variables:
 
-## Security Considerations
+- `MONGODB_URI` — MongoDB connection string.
+- `JWT_SECRET` — random secret with at least 32 characters.
+- `CLIENT_URL` — comma-separated allowed frontend origins in production.
+- `GEMINI_API_KEY` — server-only Gemini API key. It must never use a `VITE_` prefix.
+- `RAZORPAY_KEY_ID` and `RAZORPAY_KEY_SECRET` — server-side Razorpay credentials.
 
-- Never expose Razorpay secret key in frontend code
-- Always verify payments on the backend
-- Use environment variables for sensitive data
-- Implement proper error handling
-- Validate all input data
+## Frontend environment
 
-## Contributing
+See `.env.example`. The Supabase publishable/anon key is intended for browser use, but database access must still be protected by correct Supabase Row Level Security policies. Do not put service-role keys in frontend variables.
 
-1. Fork the repository
-2. Create your feature branch
-3. Commit your changes
-4. Push to the branch
-5. Create a new Pull Request
+## API endpoints
+
+- `GET /api/health`
+- `POST /api/auth/signup`
+- `POST /api/auth/login`
+- `GET /api/auth/verify`
+- `POST /api/ai/chat`
+- `POST /api/payments/create-order` (authenticated)
+- `POST /api/payments/verify` (authenticated)
+
+## Security notes
+
+- Rotate any credentials that were ever committed to Git history. Removing a secret from the latest commit does not remove it from previous commits.
+- Use unique production secrets and restrict MongoDB network access.
+- Configure Supabase Row Level Security before using client-side database access.
+- Use Razorpay test keys and test transactions before enabling live payments.
