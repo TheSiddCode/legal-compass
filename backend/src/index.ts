@@ -2,6 +2,7 @@ import 'dotenv/config';
 import express from 'express';
 import mongoose from 'mongoose';
 import cors from 'cors';
+import helmet from 'helmet';
 import paymentRoutes from './routes/payment.routes';
 import authRoutes from './routes/auth.routes';
 import aiRoutes from './routes/ai.routes';
@@ -21,6 +22,7 @@ const allowedOrigins = (process.env.CLIENT_URL || '')
   .map((origin) => origin.trim())
   .filter(Boolean);
 
+app.use(helmet());
 app.use(cors({
   origin: allowedOrigins.length ? allowedOrigins : (process.env.NODE_ENV === 'production' ? false : true),
   credentials: true,
