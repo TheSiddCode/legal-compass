@@ -16,7 +16,7 @@ const authLimiter = rateLimit({
 const registerValidation = [
   body('name').trim().notEmpty().withMessage('Name is required'),
   body('email').isEmail().withMessage('Valid email is required').normalizeEmail(),
-  body('password').isLength({ min: 8 }).withMessage('Password must be at least 8 characters'),
+  body('password').isLength({ min: 6 }).withMessage('Password must be at least 6 characters'),
   body('role').isIn(['Lawyer', 'User']).withMessage('Role must be either Lawyer or User'),
 ];
 
