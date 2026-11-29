@@ -22,7 +22,7 @@ const allowedOrigins = (process.env.CLIENT_URL || '')
   .filter(Boolean);
 
 app.use(cors({
-  origin: allowedOrigins.length ? allowedOrigins : true,
+  origin: allowedOrigins.length ? allowedOrigins : (process.env.NODE_ENV === 'production' ? false : true),
   credentials: true,
 }));
 app.use(express.json({ limit: '1mb' }));
