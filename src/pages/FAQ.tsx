@@ -68,7 +68,7 @@ const FAQ = () => {
   const fetchFaqs = async () => {
     try {
       setFetchingFaqs(true);
-      const response = await fetch('/api/faq');
+      const response = await fetch('http://localhost:5001/api/faq');
       
       if (!response.ok) {
         throw new Error('Failed to fetch FAQs');
@@ -101,7 +101,7 @@ const FAQ = () => {
       setLoading(true);
       const token = localStorage.getItem('authToken');
       
-      const response = await fetch('/api/faq', {
+      const response = await fetch('http://localhost:5001/api/faq', {
         method: 'POST',
         headers: {
           'Content-Type': 'application/json',
@@ -149,7 +149,7 @@ const FAQ = () => {
       setAnswerLoading(true);
       const token = localStorage.getItem('authToken');
       
-      const response = await fetch(`/api/faq/${currentFaqId}/answer`, {
+      const response = await fetch(`http://localhost:5001/api/faq/${currentFaqId}/answer`, {
         method: 'POST',
         headers: {
           'Content-Type': 'application/json',

@@ -1,6 +1,6 @@
 import Razorpay from 'razorpay';
 import crypto from 'crypto';
-import Payment from '../models/Payment';
+import Payment from '../models/payment.model';
 
 class RazorpayService {
   private razorpay: Razorpay;
